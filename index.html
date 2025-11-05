@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Traffic 🚦</title><meta name="title" content="Traffic 🚦"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
+  "imports": {}
+}</script></head><body>
+
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Token Status</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-database-compat.js"></script>
+    
+    <!-- Custom Styles -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .digital-font { font-family: 'Orbitron', sans-serif; }
+        .light {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: #333;
+            transition: background-color 0.3s ease;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5) inset;
+        }
+        .light.red { background-color: #ef4444; box-shadow: 0 0 15px #ef4444; }
+        .light.yellow { background-color: #f59e0b; box-shadow: 0 0 15px #f59e0b; }
+        .light.green { background-color: #22c55e; box-shadow: 0 0 15px #22c55e; }
+    </style>
+
+
+    <div id="login-view" class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-sm mx-auto bg-white p-8 rounded-2xl shadow-lg">
+            <h2 class="text-2xl font-bold text-center mb-2">Check Your Token</h2>
+            <p class="text-center text-gray-600 mb-6">Enter the mobile number you provided at the reception.</p>
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="mobile-number" class="block text-sm font-medium text-gray-700">Mobile Number</label>
+                    <input type="tel" id="mobile-number" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500" required="" pattern="\d{10}">
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 font-semibold">Check Status</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="token-details-view" class="hidden min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-sm mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+            <h2 class="text-2xl font-bold text-center mb-2">Your Appointment Details</h2>
+            <p class="text-center text-gray-600 mb-6">Details for mobile: <span id="display-mobile" class="font-semibold"></span></p>
+            
+            <div class="space-y-4">
+                <div>
+                    <p class="text-sm text-gray-500">Your Name</p>
+                    <p id="customer-name-display" class="text-lg font-semibold text-gray-800">-</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-500">Your Token Number</p>
+                    <p id="token-number-display" class="text-5xl font-extrabold text-indigo-600 text-center py-4">-</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-500">Current Status</p>
+                    <p id="status-display" class="text-lg font-semibold text-center">-</p>
+                </div>
+                
+                 <!-- Traffic Light ETA Display -->
+                <div id="traffic-light-container" class="hidden text-center p-4 bg-gray-900 text-white rounded-lg">
+                    <div class="flex justify-center items-center space-x-4 mb-3">
+                        <div id="light-red" class="light"></div>
+                        <div id="light-yellow" class="light"></div>
+                        <div id="light-green" class="light"></div>
+                    </div>
+                    <p id="eta-display" class="text-5xl digital-font tracking-widest"></p>
+                    <p id="eta-status-text" class="mt-1 text-lg font-semibold uppercase tracking-wider"></p>
+                </div>
+
+                 <div id="missed-turn-message" class="hidden text-center p-3 mt-2 bg-orange-100 border-l-4 border-orange-400 text-orange-700">
+                    <p class="font-bold">You missed your turn</p>
+                    <p class="text-sm">Please contact reception for assistance.</p>
+                </div>
+
+                <div>
+                    <p class="text-sm text-gray-500">Currently Serving Token</p>
+                    <p id="serving-token-display" class="text-lg font-semibold text-gray-800 text-center">-</p>
+                </div>
+            </div>
+            <button id="back-to-login" class="mt-6 w-full text-indigo-600 hover:text-indigo-800 font-semibold">Check Another Number</button>
+        </div>
+    </div>
+    
+    <!-- Message Received Modal -->
+    <div id="message-received-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center hidden">
+        <div class="relative mx-auto p-5 border w-full max-w-sm shadow-lg rounded-md bg-white">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 text-center">Message from Reception</h3>
+            <div class="mt-3">
+                <p id="received-message-content" class="text-sm text-gray-600 bg-gray-100 p-4 rounded-lg"></p>
+            </div>
+            <div class="mt-4 flex justify-end">
+                <button id="close-message-received-modal" class="px-4 py-2 bg-indigo-600 text-white text-base font-medium rounded-md shadow-sm hover:bg-indigo-700 focus:outline-none">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="hidden fixed bottom-5 right-5 bg-gray-900 text-white py-2 px-4 rounded-lg shadow-lg"></div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyC0_DQIiyaVQllFH4pxH1Dm3r2kFXXoOgc",
+            authDomain: "navrosetailorapp.firebaseapp.com",
+            databaseURL: "https://navrosetailorapp-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "navrosetailorapp"
+        };
+        
+        let db;
+        let currentCustomerKey = null;
+        let currentCustomerData = null; // To track changes for notifications
+        let lastServingToken = null; // To track serving changes for notifications
+
+        // ETA Countdown variables
+        let etaInterval = null;
+        let estimatedWaitEndTime = null;
+        let currentLightState = null; // To track traffic light state for notifications
+
+        function getTodayDateString() {
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 5000); // Increased duration for better readability
+        }
+
+        function escapeHtml(unsafe) {
+            if (typeof unsafe !== 'string') return unsafe;
+            return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+        
+        function playVoiceNotification(customer) {
+            if ('speechSynthesis' in window && customer) {
+                const message = `Token number ${customer.tokenNumber}, ${customer.customerName}, it is now your turn. Please come to the counter.`;
+                const utterance = new SpeechSynthesisUtterance(message);
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        function playMissedTurnNotification(customer) {
+            if ('speechSynthesis' in window && customer) {
+                const message = `Token number ${customer.tokenNumber}, ${customer.customerName}, you have missed your turn. Please contact the reception.`;
+                const utterance = new SpeechSynthesisUtterance(message);
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        function playTrafficLightNotification(lightColor) {
+            if ('speechSynthesis' in window) {
+                let message = '';
+                switch (lightColor) {
+                    case 'red':
+                        message = "कृपया प्रतीक्षा करें, आपकी बारी जल्द ही आएगी।";
+                        break;
+                    case 'yellow':
+                        message = "कृपया तैयार हो जाएं, आपकी बारी अगली है।";
+                        break;
+                    case 'green':
+                        message = "आपकी बारी आ गई है, हमारी सेवा का उपयोग करने के लिए धन्यवाद।";
+                        break;
+                }
+                if (message) {
+                    speechSynthesis.cancel(); // Stop any ongoing speech
+                    const utterance = new SpeechSynthesisUtterance(message);
+                    utterance.lang = 'hi-IN'; // Set language to Hindi (India)
+                    
+                    // Attempt "railway announcement style" for red light
+                    if (lightColor === 'red') {
+                        utterance.pitch = 0.8;
+                        utterance.rate = 0.9;
+                    }
+                    
+                    speechSynthesis.speak(utterance);
+                }
+            }
+        }
+
+        function showMessageModal(messageText) {
+            const modal = document.getElementById('message-received-modal');
+            const content = document.getElementById('received-message-content');
+            content.textContent = messageText;
+            modal.classList.remove('hidden');
+        }
+
+        function updateEtaCountdownDisplay() {
+            const trafficLightContainer = document.getElementById('traffic-light-container');
+            const etaDisplay = document.getElementById('eta-display');
+            const statusText = document.getElementById('eta-status-text');
+            const lightRed = document.getElementById('light-red');
+            const lightYellow = document.getElementById('light-yellow');
+            const lightGreen = document.getElementById('light-green');
+
+            if (estimatedWaitEndTime && currentCustomerData && currentCustomerData.status === 'Waiting') {
+                const now = new Date().getTime();
+                const remainingMilliseconds = estimatedWaitEndTime - now;
+
+                trafficLightContainer.classList.remove('hidden');
+
+                if (remainingMilliseconds > 0) {
+                    const totalSeconds = Math.floor(remainingMilliseconds / 1000);
+                    const minutes = Math.floor(totalSeconds / 60);
+                    const seconds = totalSeconds % 60;
+                    etaDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                    
+                    // Reset lights
+                    lightRed.classList.remove('red');
+                    lightYellow.classList.remove('yellow');
+                    lightGreen.classList.remove('green');
+                    
+                    let newLightState = null;
+                    // Set light and status text based on time
+                    if (totalSeconds > 120) { // More than 2 minutes
+                        lightRed.classList.add('red');
+                        statusText.textContent = 'PLEASE WAIT';
+                        newLightState = 'red';
+                    } else if (totalSeconds > 10) { // Between 10s and 2min
+                        lightYellow.classList.add('yellow');
+                        statusText.textContent = 'GET READY';
+                        newLightState = 'yellow';
+                    } else { // 10s or less
+                        lightGreen.classList.add('green');
+                        statusText.textContent = 'GO SOON';
+                        newLightState = 'green';
+                    }
+
+                    // Play notification only when the light state changes
+                    if (newLightState !== currentLightState) {
+                        currentLightState = newLightState;
+                        playTrafficLightNotification(currentLightState);
+                    }
+
+                } else {
+                    etaDisplay.textContent = '00:00';
+                    statusText.textContent = 'YOUR TURN';
+                    lightGreen.classList.add('green');
+                    if (etaInterval) clearInterval(etaInterval);
+                    etaInterval = null;
+                }
+            } else {
+                trafficLightContainer.classList.add('hidden');
+                if (etaInterval) clearInterval(etaInterval);
+                etaInterval = null;
+                currentLightState = null; // Reset state
+            }
+        }
+        
+        function updateTokenView(newData) {
+            if (!newData) {
+                showToast('No appointment found for this number.');
+                logout();
+                return;
+            }
+            
+            // Check for status change to 'Serving'
+            if (currentCustomerData && currentCustomerData.status !== 'Serving' && newData.status === 'Serving') {
+                playVoiceNotification(newData);
+            }
+
+            // Check for status change to 'Missed'
+            if (currentCustomerData && currentCustomerData.status !== 'Missed' && newData.status === 'Missed') {
+                playMissedTurnNotification(newData);
+            }
+
+            // Check for new message
+            if (newData.message && (!currentCustomerData || !currentCustomerData.message || newData.message.timestamp > (currentCustomerData.message && currentCustomerData.message.timestamp))) {
+                 showMessageModal(newData.message.text);
+            }
+            
+            currentCustomerData = newData; // Update current state for future comparisons
+
+            document.getElementById('customer-name-display').textContent = escapeHtml(newData.customerName);
+            document.getElementById('token-number-display').textContent = newData.tokenNumber;
+            document.getElementById('display-mobile').textContent = escapeHtml(newData.mobileNumber);
+
+            const statusDisplay = document.getElementById('status-display');
+            const statusText = newData.status.charAt(0).toUpperCase() + newData.status.slice(1);
+            let statusClass = '';
+            switch(newData.status) {
+                case 'Serving': statusClass = 'text-blue-800 bg-blue-100'; break;
+                case 'Completed': statusClass = 'text-green-800 bg-green-100'; break;
+                case 'Cancelled': statusClass = 'text-red-800 bg-red-100'; break;
+                case 'Missed': statusClass = 'text-orange-800 bg-orange-100'; break;
+                default: statusClass = 'text-yellow-800 bg-yellow-100';
+            }
+            statusDisplay.textContent = statusText;
+            statusDisplay.className = `inline-block text-lg font-semibold text-center px-4 py-1 rounded-full ${statusClass}`;
+            
+            const missedMessageContainer = document.getElementById('missed-turn-message');
+            if (newData.status === 'Missed') {
+                missedMessageContainer.classList.remove('hidden');
+            } else {
+                missedMessageContainer.classList.add('hidden');
+            }
+
+            // ETA LOGIC
+            if (etaInterval) {
+                clearInterval(etaInterval);
+                etaInterval = null;
+            }
+            if (newData.status === 'Waiting' && newData.eta) {
+                estimatedWaitEndTime = newData.eta;
+                updateEtaCountdownDisplay(); // Initial call
+                etaInterval = setInterval(updateEtaCountdownDisplay, 1000);
+            } else {
+                estimatedWaitEndTime = null;
+                updateEtaCountdownDisplay();
+            }
+
+            // Update serving token display dynamically
+            const today = getTodayDateString();
+            const servingRef = db.ref(`queues/${today}`).orderByChild('status').equalTo('Serving').limitToFirst(1);
+            servingRef.on('value', (snapshot) => {
+                const servingData = snapshot.val();
+                const servingTokenDisplay = document.getElementById('serving-token-display');
+                if (servingData) {
+                    const servingCustomer = Object.values(servingData)[0];
+                    servingTokenDisplay.textContent = servingCustomer.tokenNumber;
+
+                    // Reassurance notification logic
+                    if (lastServingToken !== servingCustomer.tokenNumber && currentCustomerData && currentCustomerData.status === 'Waiting') {
+                        if (servingCustomer.tokenNumber > currentCustomerData.tokenNumber) {
+                           showToast('A priority customer is being served. Your turn is coming soon!');
+                        }
+                    }
+                    lastServingToken = servingCustomer.tokenNumber;
+                } else {
+                    servingTokenDisplay.textContent = '-';
+                    lastServingToken = null;
+                }
+            });
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const mobile = document.getElementById('mobile-number').value;
+            const today = getTodayDateString();
+            const queueRef = db.ref(`queues/${today}`);
+
+            queueRef.orderByChild('mobileNumber').equalTo(mobile).once('value', (snapshot) => {
+                const data = snapshot.val();
+                let customer = null;
+                let customerKey = null;
+
+                if(data){
+                     for(const key in data){
+                         if(data[key].status !== 'Completed' && data[key].status !== 'Cancelled'){
+                             customer = data[key];
+                             customerKey = key;
+                             break;
+                         }
+                     }
+                }
+                
+                if (customer) {
+                    currentCustomerKey = customerKey;
+                    sessionStorage.setItem('customerKey', currentCustomerKey);
+                    document.getElementById('login-view').classList.add('hidden');
+                    document.getElementById('token-details-view').classList.remove('hidden');
+                    
+                    const dataRef = db.ref(`queues/${today}/` + currentCustomerKey);
+                    dataRef.on('value', (dataSnapshot) => {
+                        if(dataSnapshot.exists()){
+                            updateTokenView({ key: dataSnapshot.key, ...dataSnapshot.val() });
+                        } else {
+                            showToast('Your appointment has been removed.');
+                            logout();
+                        }
+                    });
+                } else {
+                    showToast('No active appointment found for this number today.');
+                }
+            });
+        }
+
+        function logout() {
+            if (currentCustomerKey) {
+                const today = getTodayDateString();
+                db.ref(`queues/${today}/` + currentCustomerKey).off(); // Detach the listener
+            }
+            if (etaInterval) {
+                clearInterval(etaInterval);
+                etaInterval = null;
+            }
+            estimatedWaitEndTime = null;
+            currentLightState = null; // Reset light state on logout
+            sessionStorage.removeItem('customerKey');
+            currentCustomerKey = null;
+            currentCustomerData = null;
+            lastServingToken = null;
+            document.getElementById('login-view').classList.remove('hidden');
+            document.getElementById('token-details-view').classList.add('hidden');
+            document.getElementById('login-form').reset();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(firebaseConfig);
+                }
+                db = firebase.database();
+                
+                document.getElementById('login-form').addEventListener('submit', handleLogin);
+                document.getElementById('back-to-login').addEventListener('click', logout);
+                document.getElementById('close-message-received-modal').addEventListener('click', () => {
+                     document.getElementById('message-received-modal').classList.add('hidden');
+                });
+
+                const storedKey = sessionStorage.getItem('customerKey');
+                if (storedKey) {
+                    currentCustomerKey = storedKey;
+                    const today = getTodayDateString();
+                    document.getElementById('login-view').classList.add('hidden');
+                    document.getElementById('token-details-view').classList.remove('hidden');
+                    const dataRef = db.ref(`queues/${today}/` + currentCustomerKey);
+                    dataRef.on('value', (dataSnapshot) => {
+                         if(dataSnapshot.exists()){
+                            updateTokenView({ key: dataSnapshot.key, ...dataSnapshot.val() });
+                        } else {
+                            showToast('Your appointment was removed or completed.');
+                            logout();
+                        }
+                    });
+                }
+            } catch (e) {
+                console.error("Firebase initialization failed:", e);
+                alert("Could not connect to the database. The app will not work.");
+            }
+        });
+    </script>
+
+<script src="./script.js"></script></body></html>
